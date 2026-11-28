@@ -7,7 +7,7 @@ import {
   getHomepageArticles,
 } from '../src/lib/strapi/articles.ts';
 import { isStrapiArticleItem } from '../src/lib/strapi/types.ts';
-import { getStrapiUrl } from '../src/lib/strapi/client.ts';
+import { getStrapiUrl, fetchStrapiCollection } from '../src/lib/strapi/client.ts';
 import {
   getPublishedArticleSlugs,
   getArticleBySlug,
@@ -231,6 +231,65 @@ test(
     }
   }
 );
+
+// ---------------------------------------------------------------------------
+// CMS failure handling — a failure must be reported, never swallowed
+// ---------------------------------------------------------------------------
+
+test('an unreachable CMS produces a connection_failed error, not empty content', async () => {
+  const previous = process.env.STRAPI_URL;
+  // Port 9 (discard) is closed: the request fails fast.
+  process.env.STRAPI_URL = 'http://127.0.0.1:9';
+  try {
+    const result = await getHomepageArticles();
+    assert.notEqual(result.error, null);
+    assert.equal(result.error.kind, 'connection_failed');
+    assert.match(result.error.message, /Strapi/);
+    // The failure must not be disguised as "there are no articles".
+    assert.equal(result.totalPublished, 0);
+  } finally {
+    if (previous === undefined) delete process.env.STRAPI_URL;
+    else process.env.STRAPI_URL = previous;
+  }
+});
+
+test('an unreachable CMS fails the slug listing instead of returning no routes', async () => {
+  const previous = process.env.STRAPI_URL;
+  process.env.STRAPI_URL = 'http://127.0.0.1:9';
+  try {
+    const result = await getPublishedArticleSlugs();
+    assert.notEqual(result.error, null);
+    assert.deepEqual(result.slugs, []);
+  } finally {
+    if (previous === undefined) delete process.env.STRAPI_URL;
+    else process.env.STRAPI_URL = previous;
+  }
+});
+
+test('the Strapi client applies a request timeout so a hung CMS cannot stall a build', async () => {
+  const originalFetch = globalThis.fetch;
+  let sawSignal = false;
+  globalThis.fetch = async (_url, options) => {
+    sawSignal = Boolean(options && options.signal);
+    // Never resolve: only the timeout signal can end this request.
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => {
+        const error = new Error('The operation was aborted due to timeout');
+        error.name = 'TimeoutError';
+        reject(error);
+      });
+    });
+  };
+  try {
+    const result = await fetchStrapiCollection('/api/articles');
+    assert.equal(sawSignal, true);
+    assert.equal(result.success, false);
+    assert.equal(result.error.kind, 'connection_failed');
+    assert.match(result.error.message, /Timed out/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Article routing helpers

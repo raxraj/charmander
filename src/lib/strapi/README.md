@@ -73,8 +73,14 @@ Input is always newest-first (API sort).
 ## Error states
 
 `StrapiError.kind` distinguishes `connection_failed`, `http_error` and
-`malformed_response`. All three render the diagnostic banner on the homepage;
-none is converted into fake articles or an empty-content response.
+`malformed_response`. A CMS failure now **fails the build** with an explicit
+error on both the homepage and `getStaticPaths()` — the site is never deployed
+with a silently empty homepage or a missing article route. No error is ever
+converted into fake articles or an empty-content response.
+
+Every request has a 15s timeout (`REQUEST_TIMEOUT_MS`), so a hung CMS cannot
+stall a build indefinitely. A timeout is reported distinctly from other
+connection failures.
 
 ## Article detail routes (03C)
 
@@ -90,3 +96,22 @@ The same client and error model are reused by `src/pages/articles/[slug].astro`:
   model and normalizes the Dynamic Zone via `src/lib/article/blocks.ts`.
 - `SITE_URL` supplies the base for absolute canonical / OG URLs when an
   article has no `canonicalUrl` field value.
+
+Unknown or unpublished slugs are never part of `getStaticPaths()`, so Vercel
+serves the real `404.html` with a genuine HTTP 404. The in-page guard returns
+a 404 `Response` rather than `Astro.redirect`, because in static mode a
+redirect is emitted as a 302 meta-refresh page rather than a 404.
+
+## Verified against production
+
+Checked against `https://cms.sourcastic.dev` (public role, no API token):
+
+- `GET /api/articles` returns 1 published article; `GET /api/topics` returns an
+  empty list; `GET /api/series` is 404 (no series content type is public).
+- `publicationState=preview` is rejected with HTTP 400 (`strictParams` is on).
+- `GET /api/articles?status=draft` **is** publicly readable and returns the
+  unpublished draft (`publishedAt: null`). Charmander never sends that
+  parameter, so drafts are not exposed by this site — but the public role in
+  Charizard should be restricted so `status=draft` cannot be requested
+  anonymously.
+

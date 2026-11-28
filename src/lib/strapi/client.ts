@@ -1,6 +1,12 @@
 import type { StrapiCollectionResponse, StrapiResult, StrapiError } from './types';
 
 /**
+ * Upper bound for a single CMS request. A build must not hang indefinitely
+ * when Strapi is slow or unreachable.
+ */
+const REQUEST_TIMEOUT_MS = 15_000;
+
+/**
  * Returns the configured Strapi CMS base URL.
  *
  * `import.meta.env` is provided by Astro/Vite at build time; `process.env` is
@@ -33,6 +39,7 @@ export async function fetchStrapiCollection<T>(
       headers: {
         'Accept': 'application/json',
       },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -92,11 +99,14 @@ export async function fetchStrapiCollection<T>(
     };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
+    const timedOut = err instanceof Error && err.name === 'TimeoutError';
     return {
       success: false,
       error: {
         kind: 'connection_failed',
-        message: `Unable to connect to Strapi at ${baseUrl}. Ensure the Charizard backend is running. (${message})`,
+        message: timedOut
+          ? `Timed out after ${REQUEST_TIMEOUT_MS}ms requesting Strapi at ${baseUrl}. Ensure the Charizard backend is running and responding.`
+          : `Unable to connect to Strapi at ${baseUrl}. Ensure the Charizard backend is running. (${message})`,
         endpoint,
       },
     };

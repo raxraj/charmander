@@ -18,8 +18,12 @@ import {
 export async function getStaticPaths() {
   const { slugs, error } = await getPublishedArticleSlugs();
   if (error) {
-    console.warn(`[articles] Could not load published slugs: ${error.message}`);
-    return [];
+    // A CMS failure must fail the build: silently returning no routes would
+    // deploy a site with every article missing and no diagnostic.
+    throw new Error(
+      `[charmander] Failed to load published article slugs from Strapi ` +
+      `(${error.kind}${error.status ? ` / HTTP ${error.status}` : ''}): ${error.message}`
+    );
   }
   return slugs.map((slug) => ({ params: { slug } }));
 }
@@ -31,9 +35,11 @@ const { article: rawArticle, error } = slug
   : { article: null, error: null };
 
 // Unknown or unpublished slugs must not render an empty article template.
+// In static mode `Astro.redirect` would emit a 302 meta-refresh page, so the
+// 404 page is rendered directly with a real 404 status instead.
 if (!rawArticle) {
   if (error) console.warn(`[articles] ${error.message}`);
-  return Astro.redirect('/404');
+  return new Response(null, { status: 404, headers: { Location: '/404' } });
 }
 
 const article = transformArticleDetail(rawArticle);
