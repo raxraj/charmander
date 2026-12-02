@@ -9,24 +9,14 @@ import ArticleSidebarRight from '../../components/article/ArticleSidebarRight.as
 import { siteMetaFixture, currentlyObsessedFixture } from '../../data/fixtures';
 import { prepareArticleForReading } from '../../lib/article/reading';
 import {
-  getPublishedArticleSlugs,
   getArticleBySlug,
   getRelatedArticles,
   transformArticleDetail,
 } from '../../lib/strapi';
 
-export async function getStaticPaths() {
-  const { slugs, error } = await getPublishedArticleSlugs();
-  if (error) {
-    // A CMS failure must fail the build: silently returning no routes would
-    // deploy a site with every article missing and no diagnostic.
-    throw new Error(
-      `[charmander] Failed to load published article slugs from Strapi ` +
-      `(${error.kind}${error.status ? ` / HTTP ${error.status}` : ''}): ${error.message}`
-    );
-  }
-  return slugs.map((slug) => ({ params: { slug } }));
-}
+// Rendered on demand instead of at build time, so a CMS edit is visible
+// immediately rather than after the next deploy.
+export const prerender = false;
 
 const { slug } = Astro.params;
 
@@ -35,8 +25,8 @@ const { article: rawArticle, error } = slug
   : { article: null, error: null };
 
 // Unknown or unpublished slugs must not render an empty article template.
-// In static mode `Astro.redirect` would emit a 302 meta-refresh page, so the
-// 404 page is rendered directly with a real 404 status instead.
+// The 404 page is rendered directly with a real 404 status so crawlers and
+// clients see the correct status code.
 if (!rawArticle) {
   if (error) console.warn(`[articles] ${error.message}`);
   return new Response(null, { status: 404, headers: { Location: '/404' } });

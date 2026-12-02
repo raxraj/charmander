@@ -1,9 +1,25 @@
-# Strapi data access (build time only)
+# Strapi data access (build time and request time)
 
 This module is the **only** place in Charmander that knows about Strapi's REST
-response shape. It is imported exclusively from `src/pages/index.astro` frontmatter,
-so all CMS traffic happens during `astro build` / `astro dev` SSR of the page —
-never from the browser.
+response shape. It is imported from `src/pages/index.astro` (prerendered at
+build time) and from `src/pages/articles/[slug].astro` (rendered on demand at
+request time), so all CMS traffic happens on the server — never from the
+browser.
+
+## Rendering model
+
+Charmander uses `output: 'static'` with the Vercel adapter, so the two routes
+behave differently:
+
+| Route | Mode | Content freshness |
+|---|---|---|
+| `/` | Prerendered at build | Updated on redeploy |
+| `/articles/[slug]` | `prerender = false` | **Fetched from Strapi per request** |
+| `/404` | Prerendered at build | Static |
+
+Because article pages are rendered on demand, publishing an edit in Strapi is
+visible on the next request — no redeploy is required. The homepage still
+requires a rebuild to refresh its listing.
 
 ## Configuration
 
@@ -11,10 +27,16 @@ never from the browser.
 
 ```env
 STRAPI_URL=http://localhost:1337
+SITE_URL=http://localhost:4321
 ```
 
 A non-secret placeholder is committed in `.env.example`. There is no
 `PUBLIC_STRAPI_URL`, no API token and no browser-side fetch.
+
+On Vercel both variables must be set as **runtime** environment variables, not
+only as build-time ones: article pages read them on every request, so a
+build-only variable leaves the deployed function pointing at `localhost`.
+
 
 ## Verified backend contract
 
@@ -73,21 +95,27 @@ Input is always newest-first (API sort).
 ## Error states
 
 `StrapiError.kind` distinguishes `connection_failed`, `http_error` and
-`malformed_response`. A CMS failure now **fails the build** with an explicit
-error on both the homepage and `getStaticPaths()` — the site is never deployed
-with a silently empty homepage or a missing article route. No error is ever
-converted into fake articles or an empty-content response.
+`malformed_response`. No error is ever converted into fake articles or an
+empty-content response.
+
+- **Homepage (prerendered):** a CMS failure **fails the build** with an explicit
+  error, so a broken deployment is caught immediately instead of shipping a
+  silently empty homepage.
+- **Article pages (on demand):** a CMS failure is logged and the request
+  returns a 404 response, so the site stays up during a CMS outage instead of
+  taking every article page down with a 500.
 
 Every request has a 15s timeout (`REQUEST_TIMEOUT_MS`), so a hung CMS cannot
-stall a build indefinitely. A timeout is reported distinctly from other
+stall a render indefinitely. A timeout is reported distinctly from other
 connection failures.
 
 ## Article detail routes (03C)
 
 The same client and error model are reused by `src/pages/articles/[slug].astro`:
 
-- `getPublishedArticleSlugs()` — paged `fields[0]=slug` query used by
-  `getStaticPaths()`; only published entries are returned by the public role.
+- `getPublishedArticleSlugs()` — paged `fields[0]=slug` query. No longer used
+  by the article route (which resolves its slug from `Astro.params` at request
+  time); it remains part of the module's public API and is covered by tests.
 - `getArticleBySlug(slug)` — `filters[slug][$eq]` with explicit fields and
   per-component `populate[content][on][article.*]` parameters for all ten
   Dynamic Zone components (plus nested media for `article.image`). No
@@ -97,10 +125,14 @@ The same client and error model are reused by `src/pages/articles/[slug].astro`:
 - `SITE_URL` supplies the base for absolute canonical / OG URLs when an
   article has no `canonicalUrl` field value.
 
-Unknown or unpublished slugs are never part of `getStaticPaths()`, so Vercel
-serves the real `404.html` with a genuine HTTP 404. The in-page guard returns
-a 404 `Response` rather than `Astro.redirect`, because in static mode a
-redirect is emitted as a 302 meta-refresh page rather than a 404.
+Because the route renders on demand, the slug is read from `Astro.params`
+instead of `getStaticPaths()`. Unknown or unpublished slugs return a 404
+`Response` rather than `Astro.redirect`, because a redirect would be emitted
+as a 302 meta-refresh page rather than a 404.
+
+Note that `populate[content][on][...]` is an explicit per-component list: a
+Dynamic Zone component added to Charizard's schema must also be added here,
+or it will not be returned by the API and will render as `unsupported`.
 
 ## Verified against production
 
