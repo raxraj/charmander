@@ -7,6 +7,15 @@ interface Props {
 }
 
 const { navItems } = Astro.props;
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+
+function isNavActive(href: string): boolean {
+  const normalizedHref = href.replace(/\/+$/, '') || '/';
+  if (normalizedHref === '/writing' && currentPath.startsWith('/articles/')) {
+    return true;
+  }
+  return currentPath === normalizedHref || currentPath.startsWith(`${normalizedHref}/`);
+}
 ---
 
 <header class="site-header">
@@ -20,13 +29,22 @@ const { navItems } = Astro.props;
 
   <nav class="nav-menu" aria-label="Main Navigation">
     <ul class="nav-links">
-      {navItems.map((item) => (
-        <li class="nav-item">
-          <a href={item.href} class="nav-anchor">
-            {item.label}
-          </a>
-        </li>
-      ))}
+      {navItems.map((item) => {
+        const active = isNavActive(item.href);
+        return (
+          <li class="nav-item">
+            <a
+              href={item.href}
+              class:list={["nav-anchor", { "is-active": active }]}
+              aria-current={active ? "page" : undefined}
+              target={item.isExternal ? "_blank" : undefined}
+              rel={item.isExternal ? "noopener noreferrer" : undefined}
+            >
+              {item.label}
+            </a>
+          </li>
+        );
+      })}
     </ul>
     <ThemeToggle />
   </nav>
@@ -106,6 +124,16 @@ const { navItems } = Astro.props;
   }
 
   .nav-anchor:hover {
+    background-color: var(--accent-blue);
+    color: #FFFFFF;
+  }
+
+  .nav-anchor.is-active {
+    background-color: var(--bg-secondary);
+    color: var(--accent-blue);
+  }
+
+  .nav-anchor.is-active:hover {
     background-color: var(--accent-blue);
     color: #FFFFFF;
   }

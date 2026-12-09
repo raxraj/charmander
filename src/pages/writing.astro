@@ -1,0 +1,434 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navigation from '../components/Navigation.astro';
+import Footer from '../components/Footer.astro';
+
+import { siteMetaFixture, currentlyObsessedFixture } from '../data/fixtures';
+import { getPublishedArticles, groupArticlesByTopic } from '../lib/strapi';
+import { getArticleHref } from '../lib/article/links';
+import { getSiteUrl } from '../lib/site';
+
+// Rendered on demand so newly published CMS articles appear immediately.
+export const prerender = false;
+
+const activeTopicSlug = Astro.url.searchParams.get('topic')?.trim().toLowerCase() || '';
+const { articles, error } = await getPublishedArticles();
+
+if (error) {
+  console.error(
+    `[charmander] Failed to load archive articles from Strapi ` +
+      `(${error.kind}${error.status ? ` / HTTP ${error.status}` : ''}): ${error.message}`
+  );
+}
+
+const { topics } = groupArticlesByTopic(articles);
+const activeTopic = activeTopicSlug
+  ? topics.find((topic) => topic.slug.toLowerCase() === activeTopicSlug)
+  : undefined;
+
+const filteredArticles = activeTopicSlug
+  ? articles.filter((art) =>
+      (art.topics ?? []).some((topic) => topic.slug.toLowerCase() === activeTopicSlug)
+    )
+  : articles;
+
+const canonical = `${getSiteUrl()}/writing`;
+---
+
+<BaseLayout
+  title="WRITING — SOURCASTIC. / DEV BLOGS"
+  description="All published technical dispatches, architecture teardowns, and experiments from Sourcastic Dev Blogs."
+  canonical={canonical}
+>
+  <main class="homepage-frame">
+    <Navigation navItems={siteMetaFixture.navigation} />
+
+    <!-- Archive Header -->
+    <section class="archive-header" aria-label="Writing Archive Header">
+      <div class="archive-header-top">
+        <span class="archive-badge">WRITING // ARCHIVE</span>
+        <span class="archive-count">
+          {String(filteredArticles.length).padStart(2, '0')} {filteredArticles.length === 1 ? 'DISPATCH' : 'DISPATCHES'}
+        </span>
+      </div>
+      <div class="archive-header-body">
+        <h1 class="archive-title">
+          {activeTopic ? `TOPIC: ${activeTopic.name}` : 'ALL WRITING'}
+        </h1>
+        <p class="archive-subtitle">
+          Technical deep dives, engineering postmortems, and experiments shipped from the lab.
+        </p>
+      </div>
+    </section>
+
+    <!-- Topic Filter Strip -->
+    {topics.length > 0 && (
+      <nav class="topic-filter-bar" aria-label="Filter articles by topic">
+        <span class="filter-label">FILTER //</span>
+        <a
+          href="/writing"
+          class:list={['filter-chip', { 'is-active': !activeTopicSlug }]}
+        >
+          ALL ({articles.length})
+        </a>
+        {topics.map((topic) => (
+          <a
+            href={`/writing?topic=${encodeURIComponent(topic.slug)}`}
+            class:list={['filter-chip', { 'is-active': activeTopicSlug === topic.slug.toLowerCase() }]}
+          >
+            {topic.name} ({topic.articles.length})
+          </a>
+        ))}
+      </nav>
+    )}
+
+    <!-- Articles List / Error / Empty State -->
+    <section class="archive-list-section" aria-label="Published Articles">
+      {error ? (
+        <div class="archive-empty-state">
+          <span class="empty-bracket-tag">[ ARCHIVE TEMPORARILY UNAVAILABLE ]</span>
+          <p class="empty-desc">
+            Could not reach the publication archive right now. Please try again in a moment.
+          </p>
+          <a href="/" class="empty-back-link">← RETURN TO HOMEPAGE</a>
+        </div>
+      ) : filteredArticles.length > 0 ? (
+        <div class="archive-grid">
+          {filteredArticles.map((art, idx) => (
+            <article class="archive-card">
+              <div class="card-top-meta">
+                <span class="card-index">{String(idx + 1).padStart(2, '0')}</span>
+                <div class="card-meta-right">
+                  {art.category && <span class="card-category">{art.category}</span>}
+                  {art.publishedAt && (
+                    <time class="card-date" datetime={art.publishedAtRaw}>
+                      {art.publishedAt}
+                    </time>
+                  )}
+                </div>
+              </div>
+
+              <div class="card-body">
+                <h2 class="card-title">
+                  <a href={getArticleHref(art.slug)} class="card-title-link">
+                    {art.title}
+                  </a>
+                </h2>
+                {art.excerpt && <p class="card-excerpt">{art.excerpt}</p>}
+              </div>
+
+              <div class="card-footer">
+                <a href={getArticleHref(art.slug)} class="card-read-link">
+                  READ DISPATCH →
+                </a>
+                {art.topics && art.topics.length > 0 && (
+                  <div class="card-tags">
+                    {art.topics.map((topic) => (
+                      <a href={`/writing?topic=${encodeURIComponent(topic.slug)}`} class="card-tag">
+                        #{topic.name}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="archive-empty-state">
+          <span class="empty-bracket-tag">[ 0 DISPATCHES MATCHED ]</span>
+          <p class="empty-desc">
+            {activeTopicSlug
+              ? 'No published articles match this topic filter yet.'
+              : 'Nothing has been published to the archive yet. Check back soon.'}
+          </p>
+          <a href={activeTopicSlug ? '/writing' : '/'} class="empty-back-link">
+            {activeTopicSlug ? '← VIEW ALL WRITING' : '← RETURN TO HOMEPAGE'}
+          </a>
+        </div>
+      )}
+    </section>
+
+    <Footer obsessedItems={currentlyObsessedFixture} meta={siteMetaFixture} />
+  </main>
+</BaseLayout>
+
+<style>
+  .homepage-frame {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+    width: 100%;
+  }
+
+  .archive-header {
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+  }
+
+  .archive-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .archive-badge {
+    background-color: var(--accent-blue);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.25rem 0.55rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .archive-count {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+  }
+
+  .archive-header-body {
+    padding: 2.25rem 1.5rem;
+  }
+
+  .archive-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 5vw, 4rem);
+    font-weight: 900;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    margin: 0 0 0.85rem;
+  }
+
+  .archive-subtitle {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    color: var(--text-secondary);
+    max-width: 640px;
+    margin: 0;
+  }
+
+  .topic-filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.85rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-secondary);
+  }
+
+  .filter-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+    margin-right: 0.25rem;
+  }
+
+  .filter-chip {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+  }
+
+  .filter-chip:hover,
+  .filter-chip.is-active {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: #FFFFFF;
+  }
+
+  .archive-list-section {
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+  }
+
+  .archive-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .archive-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.75rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    transition: background-color 0.1s ease;
+    gap: 1.25rem;
+  }
+
+  .archive-card:nth-child(2n) {
+    border-right: none;
+  }
+
+  .archive-card:hover {
+    background-color: var(--bg-secondary);
+  }
+
+  .card-top-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .card-index {
+    color: var(--accent-blue);
+  }
+
+  .card-meta-right {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--text-secondary);
+  }
+
+  .card-category {
+    background-color: var(--tag-bg);
+    color: var(--tag-text);
+    padding: 0.15rem 0.45rem;
+  }
+
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .card-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    margin: 0;
+  }
+
+  .card-title-link {
+    color: var(--text-primary);
+    transition: color 0.1s ease;
+  }
+
+  .archive-card:hover .card-title-link {
+    color: var(--accent-blue);
+  }
+
+  .card-excerpt {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .card-read-link {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent-blue);
+  }
+
+  .card-read-link:hover {
+    color: var(--text-primary);
+  }
+
+  .card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .card-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .card-tag:hover {
+    color: var(--accent-blue);
+  }
+
+  .archive-empty-state {
+    padding: 3.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+
+  .empty-bracket-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--accent-blue);
+    letter-spacing: 0.05em;
+  }
+
+  .empty-desc {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .empty-back-link {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent-blue);
+  }
+
+  .empty-back-link:hover {
+    color: var(--text-primary);
+  }
+
+  @media (max-width: 820px) {
+    .archive-grid {
+      grid-template-columns: 1fr;
+    }
+    .archive-card {
+      border-right: none;
+    }
+  }
+</style>

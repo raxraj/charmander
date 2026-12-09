@@ -15,15 +15,13 @@ export const siteMetaFixture: SiteMeta = {
     bio: "Software engineer building distributed systems and investigating why AI bills keep climbing."
   },
   navigation: [
-    { label: "WRITING", href: "#writing" },
-    { label: "NOTES", href: "#notes" },
-    { label: "TOPICS", href: "#topics" },
-    { label: "ABOUT", href: "#about" }
+    { label: "WRITING", href: "/writing" },
+    { label: "TOPICS", href: "/topics" },
+    { label: "ABOUT", href: "/about" }
   ],
   socialLinks: [
-    { label: "github", href: "https://github.com" },
-    { label: "x", href: "https://x.com" },
-    { label: "youtube", href: "https://youtube.com" },
-    { label: "rss", href: "/rss.xml" }
+    { platform: "github", label: "GitHub", href: "https://github.com/raxraj/" },
+    { platform: "linkedin", label: "LinkedIn", href: "https://www.linkedin.com/in/raxraj/" },
+    { platform: "instagram", label: "Instagram", href: "https://www.instagram.com/thesourcasticdev" }
   ]
 };

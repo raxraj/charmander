@@ -1,0 +1,435 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navigation from '../components/Navigation.astro';
+import Footer from '../components/Footer.astro';
+
+import { siteMetaFixture, currentlyObsessedFixture } from '../data/fixtures';
+import { getPublishedArticles, groupArticlesByTopic } from '../lib/strapi';
+import { getArticleHref } from '../lib/article/links';
+import { getSiteUrl } from '../lib/site';
+
+// Rendered on demand so newly published CMS topics and articles stay in sync.
+export const prerender = false;
+
+const { articles, error } = await getPublishedArticles();
+
+if (error) {
+  console.error(
+    `[charmander] Failed to load topics from Strapi ` +
+      `(${error.kind}${error.status ? ` / HTTP ${error.status}` : ''}): ${error.message}`
+  );
+}
+
+const { topics, uncategorized } = groupArticlesByTopic(articles);
+const canonical = `${getSiteUrl()}/topics`;
+---
+
+<BaseLayout
+  title="TOPICS — SOURCASTIC. / DEV BLOGS"
+  description="Browse technical articles by topic across systems, engineering, AI, and experiments."
+  canonical={canonical}
+>
+  <main class="homepage-frame">
+    <Navigation navItems={siteMetaFixture.navigation} />
+
+    <!-- Page Header -->
+    <section class="topics-header" aria-label="Topics Index Header">
+      <div class="topics-header-top">
+        <span class="topics-badge">TOPICS // INDEX</span>
+        <span class="topics-count">
+          {String(topics.length).padStart(2, '0')} {topics.length === 1 ? 'TOPIC' : 'TOPICS'}
+        </span>
+      </div>
+      <div class="topics-header-body">
+        <h1 class="topics-title">TOPICS</h1>
+        <p class="topics-subtitle">
+          Dispatches grouped by subject — jump straight to a thread or browse every article.
+        </p>
+      </div>
+    </section>
+
+    {topics.length > 0 && (
+      <nav class="topics-jump-bar" aria-label="Jump to topic">
+        <span class="jump-label">JUMP TO //</span>
+        {topics.map((topic) => (
+          <a href={`#topic-${topic.slug}`} class="jump-chip">
+            {topic.name} ({topic.articles.length})
+          </a>
+        ))}
+      </nav>
+    )}
+
+    <!-- Topic Groups -->
+    <section class="topics-directory" aria-label="Articles Grouped by Topic">
+      {error ? (
+        <div class="topics-empty-state">
+          <span class="empty-bracket-tag">[ TOPICS TEMPORARILY UNAVAILABLE ]</span>
+          <p class="empty-desc">
+            Could not reach the publication archive right now. Please try again shortly.
+          </p>
+          <a href="/" class="empty-back-link">← RETURN TO HOMEPAGE</a>
+        </div>
+      ) : topics.length === 0 && uncategorized.length === 0 ? (
+        <div class="topics-empty-state">
+          <span class="empty-bracket-tag">[ 0 TOPICS INDEXED ]</span>
+          <p class="empty-desc">
+            No published articles have been tagged with topics yet.
+          </p>
+          <a href="/writing" class="empty-back-link">← VIEW ALL WRITING</a>
+        </div>
+      ) : (
+        <div class="topics-list">
+          {topics.map((topic) => (
+            <section class="topic-section" id={`topic-${topic.slug}`} aria-labelledby={`heading-${topic.slug}`}>
+              <div class="topic-section-bar">
+                <div class="topic-heading-group">
+                  <h2 id={`heading-${topic.slug}`} class="topic-name">{topic.name}</h2>
+                  <span class="topic-article-count">
+                    {String(topic.articles.length).padStart(2, '0')}{' '}
+                    {topic.articles.length === 1 ? 'ARTICLE' : 'ARTICLES'}
+                  </span>
+                </div>
+                <a href={`/writing?topic=${encodeURIComponent(topic.slug)}`} class="topic-filter-link">
+                  FILTER IN WRITING →
+                </a>
+              </div>
+
+              <ul class="topic-articles-list">
+                {topic.articles.map((art, idx) => (
+                  <li class="topic-article-row">
+                    <span class="row-num">{String(idx + 1).padStart(2, '0')}</span>
+                    <div class="row-main">
+                      <a href={getArticleHref(art.slug)} class="row-title-link">
+                        {art.title}
+                      </a>
+                      {art.excerpt && <p class="row-excerpt">{art.excerpt}</p>}
+                    </div>
+                    {art.publishedAt && (
+                      <time class="row-date" datetime={art.publishedAtRaw}>
+                        {art.publishedAt}
+                      </time>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+
+          {uncategorized.length > 0 && (
+            <section class="topic-section" id="topic-general" aria-labelledby="heading-general">
+              <div class="topic-section-bar">
+                <div class="topic-heading-group">
+                  <h2 id="heading-general" class="topic-name">GENERAL</h2>
+                  <span class="topic-article-count">
+                    {String(uncategorized.length).padStart(2, '0')}{' '}
+                    {uncategorized.length === 1 ? 'ARTICLE' : 'ARTICLES'}
+                  </span>
+                </div>
+                <a href="/writing" class="topic-filter-link">
+                  ALL WRITING →
+                </a>
+              </div>
+
+              <ul class="topic-articles-list">
+                {uncategorized.map((art, idx) => (
+                  <li class="topic-article-row">
+                    <span class="row-num">{String(idx + 1).padStart(2, '0')}</span>
+                    <div class="row-main">
+                      <a href={getArticleHref(art.slug)} class="row-title-link">
+                        {art.title}
+                      </a>
+                      {art.excerpt && <p class="row-excerpt">{art.excerpt}</p>}
+                    </div>
+                    {art.publishedAt && (
+                      <time class="row-date" datetime={art.publishedAtRaw}>
+                        {art.publishedAt}
+                      </time>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+    </section>
+
+    <Footer obsessedItems={currentlyObsessedFixture} meta={siteMetaFixture} />
+  </main>
+</BaseLayout>
+
+<style>
+  .homepage-frame {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+    width: 100%;
+  }
+
+  .topics-header {
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+  }
+
+  .topics-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .topics-badge {
+    background-color: var(--accent-blue);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.25rem 0.55rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .topics-count {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+  }
+
+  .topics-header-body {
+    padding: 2.25rem 1.5rem;
+  }
+
+  .topics-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 5vw, 4rem);
+    font-weight: 900;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    margin: 0 0 0.85rem;
+  }
+
+  .topics-subtitle {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    color: var(--text-secondary);
+    max-width: 640px;
+    margin: 0;
+  }
+
+  .topics-jump-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.85rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-secondary);
+  }
+
+  .jump-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+    margin-right: 0.25rem;
+  }
+
+  .jump-chip {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+  }
+
+  .jump-chip:hover {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: #FFFFFF;
+  }
+
+  .topics-directory {
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+  }
+
+  .topics-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topic-section {
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .topic-section:last-child {
+    border-bottom: none;
+  }
+
+  .topic-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.9rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-secondary);
+  }
+
+  .topic-heading-group {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .topic-name {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .topic-article-count {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--accent-blue);
+    letter-spacing: 0.05em;
+  }
+
+  .topic-filter-link {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+  }
+
+  .topic-filter-link:hover {
+    color: var(--accent-blue);
+  }
+
+  .topic-articles-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .topic-article-row {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .topic-article-row:last-child {
+    border-bottom: none;
+  }
+
+  .topic-article-row:hover {
+    background-color: var(--bg-secondary);
+  }
+
+  .row-num {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .row-title-link {
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .topic-article-row:hover .row-title-link {
+    color: var(--accent-blue);
+  }
+
+  .row-excerpt {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .row-date {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .topics-empty-state {
+    padding: 3.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+
+  .empty-bracket-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--accent-blue);
+    letter-spacing: 0.05em;
+  }
+
+  .empty-desc {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .empty-back-link {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent-blue);
+  }
+
+  .empty-back-link:hover {
+    color: var(--text-primary);
+  }
+
+  @media (max-width: 680px) {
+    .topic-article-row {
+      grid-template-columns: 32px 1fr;
+    }
+    .row-date {
+      grid-column: 2;
+    }
+  }
+</style>

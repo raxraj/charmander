@@ -1,0 +1,343 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navigation from '../components/Navigation.astro';
+import Footer from '../components/Footer.astro';
+
+import { siteMetaFixture, currentlyObsessedFixture } from '../data/fixtures';
+import { getSiteUrl } from '../lib/site';
+
+const canonical = `${getSiteUrl()}/about`;
+---
+
+<BaseLayout
+  title="ABOUT — SOURCASTIC. / DEV BLOGS"
+  description={siteMetaFixture.author.bio}
+  canonical={canonical}
+>
+  <main class="homepage-frame">
+    <Navigation navItems={siteMetaFixture.navigation} />
+
+    <!-- Page Header -->
+    <section class="about-header" aria-label="About Header">
+      <div class="about-header-top">
+        <span class="about-badge">ABOUT // PUBLICATION</span>
+        <span class="about-est">EST. {siteMetaFixture.established}</span>
+      </div>
+      <div class="about-header-body">
+        <h1 class="about-title">SOURCASTIC.</h1>
+        <p class="about-tagline">{siteMetaFixture.tagline}</p>
+      </div>
+    </section>
+
+    <!-- Editorial Split -->
+    <section class="about-grid" aria-label="About Sourcastic Dev Blogs">
+      <div class="about-main-col">
+        <div class="col-label">01 // THE PUBLICATION</div>
+        <p class="about-lead">{siteMetaFixture.description}</p>
+        <p class="about-body">
+          Sourcastic Dev Blogs is an independent engineering notebook dedicated to how software actually behaves in production — distributed systems, developer tooling, AI engineering realities, and the occasional hard-won postmortem.
+        </p>
+        <p class="about-body">
+          No hype cycles, no padded listicles. Just experiments, architecture notes, and honest breakdowns of what broke and why.
+        </p>
+
+        <div class="about-actions">
+          <a href="/writing" class="about-btn-primary">EXPLORE WRITING →</a>
+          <a href="/topics" class="about-btn-secondary">BROWSE TOPICS</a>
+        </div>
+      </div>
+
+      <aside class="about-aside-col" aria-label="Author Information">
+        <div class="col-label">02 // AUTHOR</div>
+        <div class="author-card">
+          <div class="author-identity">
+            <h2 class="author-name">{siteMetaFixture.author.name}</h2>
+            <span class="author-handle">{siteMetaFixture.author.handle}</span>
+          </div>
+          <p class="author-bio">{siteMetaFixture.author.bio}</p>
+
+          <div class="author-links-block">
+            <div class="links-heading">ELSEWHERE //</div>
+            <ul class="author-social-list">
+              {siteMetaFixture.socialLinks.map((social) => (
+                <li>
+                  <a
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="author-social-link"
+                  >
+                    <span>{social.label}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <Footer obsessedItems={currentlyObsessedFixture} meta={siteMetaFixture} />
+  </main>
+</BaseLayout>
+
+<style>
+  .homepage-frame {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+    width: 100%;
+  }
+
+  .about-header {
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+  }
+
+  .about-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .about-badge {
+    background-color: var(--accent-blue);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.25rem 0.55rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .about-est {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+  }
+
+  .about-header-body {
+    padding: 2.25rem 1.5rem;
+  }
+
+  .about-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 900;
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    margin: 0 0 0.85rem;
+  }
+
+  .about-tagline {
+    font-family: var(--font-sans);
+    font-size: var(--text-lg);
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .about-main-col {
+    padding: 2rem 1.5rem;
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+
+  .about-aside-col {
+    padding: 2rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    background-color: var(--bg-secondary);
+  }
+
+  .col-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--accent-blue);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .about-lead {
+    font-family: var(--font-sans);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .about-body {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.65;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .about-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--accent-blue);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.8rem 1.35rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: background-color 0.1s ease;
+  }
+
+  .about-btn-primary:hover {
+    background-color: var(--accent-blue-hover);
+  }
+
+  .about-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.8rem 1.35rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: background-color 0.1s ease, color 0.1s ease;
+  }
+
+  .about-btn-secondary:hover {
+    background-color: var(--border-color);
+    color: var(--bg-primary);
+  }
+
+  .author-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .author-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .author-name {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .author-handle {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .author-bio {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.55;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .author-links-block {
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--border-color);
+    padding-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .links-heading {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+  }
+
+  .author-social-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-primary);
+  }
+
+  .author-social-list li {
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .author-social-list li:last-child {
+    border-bottom: none;
+  }
+
+  .author-social-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-primary);
+    transition: background-color 0.1s ease, color 0.1s ease;
+  }
+
+  .author-social-link:hover {
+    background-color: var(--accent-blue);
+    color: #FFFFFF;
+  }
+
+  @media (max-width: 860px) {
+    .about-grid {
+      grid-template-columns: 1fr;
+    }
+    .about-main-col {
+      border-right: none;
+      border-bottom: 1px solid var(--border-color);
+    }
+  }
+</style>

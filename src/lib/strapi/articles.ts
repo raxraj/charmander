@@ -68,6 +68,7 @@ export function transformStrapiArticle(item: StrapiArticleItem, listIndex?: numb
     excerpt: item.excerpt || '',
     category: topics.length > 0 ? topics[0].name.toUpperCase() : undefined,
     tags: topics.map((topic) => topic.name),
+    topics: topics.map((topic) => ({ name: topic.name, slug: topic.slug })),
     publishedAt: formatPublicationDate(item.publishedAt),
     publishedAtRaw: item.publishedAt,
     isFeatured: Boolean(item.featured),
@@ -419,4 +420,113 @@ export async function getRelatedArticles(
     });
 
   return selectRelatedArticles(candidates, currentSlug, currentTopicSlugs, limit);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Archive & topic helpers (/writing, /topics)                                */
+/* -------------------------------------------------------------------------- */
+
+export interface TopicGroup {
+  name: string;
+  slug: string;
+  articles: Article[];
+}
+
+export interface ArchiveArticlesResult {
+  articles: Article[];
+  error: StrapiError | null;
+}
+
+/**
+ * Fetches all published articles newest-first for the `/writing` and `/topics`
+ * pages. Uses explicit field selection and shallow cover/topic population.
+ */
+export async function getPublishedArticles(): Promise<ArchiveArticlesResult> {
+  const rawItems: StrapiArticleItem[] = [];
+  let page = 1;
+  let pageCount = 1;
+
+  while (page <= pageCount && page <= 100) {
+    const query = new URLSearchParams([
+      ['sort[0]', 'publishedAt:desc'],
+      ['fields[0]', 'title'],
+      ['fields[1]', 'slug'],
+      ['fields[2]', 'excerpt'],
+      ['fields[3]', 'featured'],
+      ['fields[4]', 'publishedAt'],
+      ['populate[cover][fields][0]', 'url'],
+      ['populate[cover][fields][1]', 'alternativeText'],
+      ['populate[cover][fields][2]', 'name'],
+      ['populate[topics][fields][0]', 'name'],
+      ['populate[topics][fields][1]', 'slug'],
+      ['pagination[page]', String(page)],
+      ['pagination[pageSize]', String(DETAIL_PAGE_SIZE)],
+    ]);
+
+    const result = await fetchStrapiCollection<unknown>('/api/articles', query.toString());
+    if (!result.success) {
+      return { articles: [], error: result.error };
+    }
+
+    if (!result.data.every(isStrapiArticleItem)) {
+      return {
+        articles: [],
+        error: {
+          kind: 'malformed_response',
+          message: 'Strapi returned Article entries that do not match the expected schema.',
+          endpoint: '/api/articles',
+        },
+      };
+    }
+
+    pageCount = result.meta?.pagination?.pageCount ?? 1;
+    rawItems.push(...result.data);
+    page += 1;
+  }
+
+  return {
+    articles: rawItems.map((item, idx) => transformStrapiArticle(item, idx + 1)),
+    error: null,
+  };
+}
+
+/**
+ * Groups articles by topic slug deterministically (most articles first, then
+ * alphabetically by topic name). Articles without topics are returned in
+ * `uncategorized`.
+ */
+export function groupArticlesByTopic(articles: Article[]): {
+  topics: TopicGroup[];
+  uncategorized: Article[];
+} {
+  const bySlug = new Map<string, TopicGroup>();
+  const uncategorized: Article[] = [];
+
+  for (const item of articles) {
+    const itemTopics = item.topics ?? [];
+    if (itemTopics.length === 0) {
+      uncategorized.push(item);
+      continue;
+    }
+
+    for (const topic of itemTopics) {
+      const slug = topic.slug.trim();
+      if (!slug) continue;
+      let group = bySlug.get(slug);
+      if (!group) {
+        group = { name: topic.name, slug, articles: [] };
+        bySlug.set(slug, group);
+      }
+      group.articles.push(item);
+    }
+  }
+
+  const topics = Array.from(bySlug.values()).sort((a, b) => {
+    if (b.articles.length !== a.articles.length) {
+      return b.articles.length - a.articles.length;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  return { topics, uncategorized };
 }

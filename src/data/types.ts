@@ -7,6 +7,7 @@ export interface Article {
   excerpt: string;
   category?: string;
   tags?: string[];
+  topics?: Array<{ name: string; slug: string }>;
   publishedAt: string;
   publishedAtRaw?: string;
   readingTime?: string;
@@ -183,6 +184,14 @@ export interface NavItem {
   isExternal?: boolean;
 }
 
+export type SocialPlatform = 'github' | 'linkedin' | 'instagram' | 'x' | 'youtube' | 'rss';
+
+export interface SocialLink {
+  platform: SocialPlatform;
+  label: string;
+  href: string;
+}
+
 export interface SiteMeta {
   name: string;
   publicationName: string;
@@ -198,5 +207,5 @@ export interface SiteMeta {
     bio: string;
   };
   navigation: NavItem[];
-  socialLinks: Array<{ label: string; href: string }>;
+  socialLinks: SocialLink[];
 }

@@ -6,7 +6,9 @@ import {
   transformStrapiArticle,
   selectHomepageArticles,
   getHomepageArticles,
+  groupArticlesByTopic,
 } from '../src/lib/strapi/articles.ts';
+import { siteMetaFixture } from '../src/data/fixtures/siteMeta.ts';
 import { isStrapiArticleItem } from '../src/lib/strapi/types.ts';
 import { getStrapiUrl, fetchStrapiCollection } from '../src/lib/strapi/client.ts';
 import {
@@ -642,5 +644,70 @@ test('related articles can be omitted when no candidates exist', () => {
   assert.deepEqual(
     selectRelatedArticles([{ slug: 'only', title: 'Only', publishedAt: 'x', topicSlugs: [] }], 'only', [], 3),
     []
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Archive topic grouping & site navigation / social metadata
+// ---------------------------------------------------------------------------
+
+test('groupArticlesByTopic groups articles deterministically by topic count then name', () => {
+  const sample = [
+    {
+      id: '1',
+      index: '01',
+      slug: 'a1',
+      title: 'A1',
+      excerpt: '',
+      publishedAt: 'NOV 23, 2026',
+      topics: [
+        { name: 'Systems', slug: 'systems' },
+        { name: 'AI', slug: 'ai' },
+      ],
+    },
+    {
+      id: '2',
+      index: '02',
+      slug: 'a2',
+      title: 'A2',
+      excerpt: '',
+      publishedAt: 'NOV 22, 2026',
+      topics: [{ name: 'AI', slug: 'ai' }],
+    },
+    {
+      id: '3',
+      index: '03',
+      slug: 'a3',
+      title: 'A3',
+      excerpt: '',
+      publishedAt: 'NOV 21, 2026',
+      topics: [],
+    },
+  ];
+
+  const grouped = groupArticlesByTopic(sample);
+  assert.deepEqual(grouped.topics.map((t) => t.slug), ['ai', 'systems']);
+  assert.deepEqual(grouped.topics[0].articles.map((a) => a.slug), ['a1', 'a2']);
+  assert.deepEqual(grouped.topics[1].articles.map((a) => a.slug), ['a1']);
+  assert.deepEqual(grouped.uncategorized.map((a) => a.slug), ['a3']);
+});
+
+test('siteMetaFixture navigation and social links point to real routes and URLs', () => {
+  assert.deepEqual(
+    siteMetaFixture.navigation.map((n) => ({ label: n.label, href: n.href })),
+    [
+      { label: 'WRITING', href: '/writing' },
+      { label: 'TOPICS', href: '/topics' },
+      { label: 'ABOUT', href: '/about' },
+    ]
+  );
+
+  assert.deepEqual(
+    siteMetaFixture.socialLinks.map((s) => ({ platform: s.platform, href: s.href })),
+    [
+      { platform: 'github', href: 'https://github.com/raxraj/' },
+      { platform: 'linkedin', href: 'https://www.linkedin.com/in/raxraj/' },
+      { platform: 'instagram', href: 'https://www.instagram.com/thesourcasticdev' },
+    ]
   );
 });
