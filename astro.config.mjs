@@ -8,7 +8,9 @@ export default defineConfig({
   // so their content is fetched from Strapi at request time and a CMS edit
   // is visible immediately, without waiting for a redeploy.
   output: 'static',
-  adapter: vercel(),
+  adapter: vercel({
+    webAnalytics: { enabled: true }
+  }),
   vite: {
     ssr: {
       // Bundle sanitize-html and its transitive dependencies into the server
