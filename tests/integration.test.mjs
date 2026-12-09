@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   formatPublicationDate,
   transformStrapiArticle,
@@ -213,6 +214,46 @@ test('getStrapiUrl reads STRAPI_URL and strips trailing slashes outside Astro to
     if (previous === undefined) delete process.env.STRAPI_URL;
     else process.env.STRAPI_URL = previous;
   }
+});
+
+test('a runtime STRAPI_URL takes precedence over a build-time value', () => {
+  // Inside an Astro server bundle `import.meta.env.STRAPI_URL` is inlined as a
+  // literal at build time. When that literal is truthy it must NOT shadow the
+  // runtime variable, or on-demand article pages dial the build-time host
+  // (e.g. http://localhost:1337) and fail with a connection error.
+  const source = readFileSync(
+    new URL('../src/lib/strapi/client.ts', import.meta.url),
+    'utf8'
+  );
+  const body = source.slice(source.indexOf('export function getStrapiUrl'));
+  const runtime = body.indexOf('process.env.STRAPI_URL');
+  const buildTime = body.indexOf('astroEnv?.STRAPI_URL');
+
+  assert.ok(runtime !== -1, 'getStrapiUrl must read process.env.STRAPI_URL');
+  assert.ok(buildTime !== -1, 'getStrapiUrl must keep the import.meta.env fallback');
+  assert.ok(
+    runtime < buildTime,
+    'process.env.STRAPI_URL must be checked before the inlined import.meta.env value'
+  );
+});
+
+test('a runtime SITE_URL takes precedence over a build-time value', () => {
+  // Same shadowing hazard as STRAPI_URL: canonical and Open Graph URLs are
+  // built on demand for article pages.
+  const source = readFileSync(
+    new URL('../src/lib/site.ts', import.meta.url),
+    'utf8'
+  );
+  const body = source.slice(source.indexOf('export function getSiteUrl'));
+  const runtime = body.indexOf('process.env.SITE_URL');
+  const buildTime = body.indexOf('astroEnv?.SITE_URL');
+
+  assert.ok(runtime !== -1, 'getSiteUrl must read process.env.SITE_URL');
+  assert.ok(buildTime !== -1, 'getSiteUrl must keep the import.meta.env fallback');
+  assert.ok(
+    runtime < buildTime,
+    'process.env.SITE_URL must be checked before the inlined import.meta.env value'
+  );
 });
 
 test(

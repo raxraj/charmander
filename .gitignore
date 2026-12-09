@@ -1,6 +1,7 @@
 # Build output
 dist/
 .astro/
+.vercel/
 
 # Dependency directories
 node_modules/

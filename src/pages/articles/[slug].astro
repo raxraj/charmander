@@ -27,9 +27,16 @@ const { article: rawArticle, error } = slug
 // Unknown or unpublished slugs must not render an empty article template.
 // The 404 page is rendered directly with a real 404 status so crawlers and
 // clients see the correct status code.
+//
+// A CMS failure is NOT a missing article: the page exists but Strapi could not
+// be reached. Reporting 404 there would tell crawlers the article was deleted
+// and would hide a production outage, so it surfaces as a 500 instead.
 if (!rawArticle) {
-  if (error) console.warn(`[articles] ${error.message}`);
-  return new Response(null, { status: 404, headers: { Location: '/404' } });
+  if (error) {
+    console.error(`[articles] CMS error while rendering "${slug}": ${error.message}`);
+    return new Response(null, { status: 500 });
+  }
+  return new Response(null, { status: 404 });
 }
 
 const article = transformArticleDetail(rawArticle);

@@ -9,16 +9,19 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /**
  * Returns the configured Strapi CMS base URL.
  *
- * `import.meta.env` is provided by Astro/Vite at build time; `process.env` is
- * the fallback for plain Node contexts (for example, the test runner).
- * Optional chaining is required so this module can be imported outside Astro,
- * where `import.meta.env` is undefined.
+ * `process.env` is read FIRST and takes precedence. Article pages are rendered
+ * on demand, so this value is needed at request time; a Vercel runtime
+ * variable must win over anything baked into the bundle at build time.
+ *
+ * `import.meta.env` is the fallback for plain Node contexts (for example, the
+ * test runner), where `import.meta.env` may be undefined. Optional chaining is
+ * required so this module can be imported outside Astro.
  *
  * Defaults to http://localhost:1337 if STRAPI_URL is unset.
  */
 export function getStrapiUrl(): string {
   const astroEnv = import.meta.env as Record<string, string | undefined> | undefined;
-  const url = astroEnv?.STRAPI_URL || process.env.STRAPI_URL || 'http://localhost:1337';
+  const url = process.env.STRAPI_URL || astroEnv?.STRAPI_URL || 'http://localhost:1337';
   return url.replace(/\/+$/, '');
 }
 
