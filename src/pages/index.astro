@@ -17,11 +17,10 @@ import { getHomepageArticles } from "../lib/strapi";
 // Fetch published articles from Strapi during Astro SSG build
 const { featuredArticle, recentArticles, error } = await getHomepageArticles();
 
-// A CMS failure must never pass silently: the build fails with an explicit
-// error so a broken deployment is caught immediately instead of shipping a
-// silently empty homepage.
+// Log CMS failures clearly in the build output, but render the designed empty
+// states instead of aborting the entire deploy on a transient CMS outage.
 if (error) {
-  throw new Error(
+  console.error(
     `[charmander] Failed to load published articles from Strapi ` +
     `(${error.kind}${error.status ? ` / HTTP ${error.status}` : ''}): ${error.message}`
   );

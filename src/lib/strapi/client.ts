@@ -21,7 +21,10 @@ const REQUEST_TIMEOUT_MS = 15_000;
  */
 export function getStrapiUrl(): string {
   const astroEnv = import.meta.env as Record<string, string | undefined> | undefined;
-  const url = process.env.STRAPI_URL || astroEnv?.STRAPI_URL || 'http://localhost:1337';
+  const url =
+    process.env.STRAPI_URL?.trim() ||
+    astroEnv?.STRAPI_URL?.trim() ||
+    'http://localhost:1337';
   return url.replace(/\/+$/, '');
 }
 

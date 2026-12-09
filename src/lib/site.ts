@@ -9,6 +9,9 @@
  */
 export function getSiteUrl(): string {
   const astroEnv = import.meta.env as Record<string, string | undefined> | undefined;
-  const url = process.env.SITE_URL || astroEnv?.SITE_URL || 'http://localhost:4321';
+  const url =
+    process.env.SITE_URL?.trim() ||
+    astroEnv?.SITE_URL?.trim() ||
+    'http://localhost:4321';
   return url.replace(/\/+$/, '');
 }

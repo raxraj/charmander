@@ -216,6 +216,19 @@ test('getStrapiUrl reads STRAPI_URL and strips trailing slashes outside Astro to
   }
 });
 
+test('getStrapiUrl trims whitespace and ignores blank STRAPI_URL values', () => {
+  const previous = process.env.STRAPI_URL;
+  try {
+    process.env.STRAPI_URL = '  https://cms.example.test/  ';
+    assert.equal(getStrapiUrl(), 'https://cms.example.test');
+    process.env.STRAPI_URL = '   \n  ';
+    assert.equal(getStrapiUrl(), 'http://localhost:1337');
+  } finally {
+    if (previous === undefined) delete process.env.STRAPI_URL;
+    else process.env.STRAPI_URL = previous;
+  }
+});
+
 test('a runtime STRAPI_URL takes precedence over a build-time value', () => {
   // Inside an Astro server bundle `import.meta.env.STRAPI_URL` is inlined as a
   // literal at build time. When that literal is truthy it must NOT shadow the
