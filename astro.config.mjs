@@ -3,10 +3,10 @@ import vercel from '@astrojs/vercel';
 
 // https://astro.build/config
 export default defineConfig({
-  // `static` keeps the homepage (and other non-article routes) prerendered at
-  // build time. Article routes opt out via `export const prerender = false`
-  // so their content is fetched from Strapi at request time and a CMS edit
-  // is visible immediately, without waiting for a redeploy.
+  // `static` prerenders routes by default. Every Strapi-backed page opts out
+  // via `export const prerender = false` (homepage, /writing, /topics, articles)
+  // so their content is fetched at request time and a CMS edit is visible
+  // immediately, without waiting for a redeploy.
   output: 'static',
   adapter: vercel(),
   vite: {

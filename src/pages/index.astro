@@ -14,7 +14,10 @@ import {
 
 import { getHomepageArticles } from "../lib/strapi";
 
-// Fetch published articles from Strapi during Astro SSG build
+// Rendered on demand so newly published CMS articles appear immediately.
+export const prerender = false;
+
+// Fetch published articles from Strapi on every request.
 const { featuredArticle, recentArticles, error } = await getHomepageArticles();
 
 // Log CMS failures clearly in the build output, but render the designed empty
